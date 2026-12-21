@@ -8,6 +8,8 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="Halal Foods" />
   <title>Halal Foods — Order Fresh Halal Food Online</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
   <style>
     :root {
       --bg: #F2F2F3;
@@ -1495,6 +1497,171 @@
       padding: 10px 0;
       border-bottom: 1px solid var(--border);
     }
+
+    /* Swiggy-style Live Map Tracking Card */
+    .map-card {
+      position: relative;
+      background: #e9eef2;
+      overflow: hidden;
+      border-bottom: 1px solid var(--border);
+    }
+
+    #trackMap {
+      width: 100%;
+      height: 270px;
+      background: linear-gradient(135deg, #e5ebf0 0%, #dbe4eb 100%);
+      z-index: 1;
+    }
+
+    .map-fallback {
+      position: absolute;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      padding: 18px;
+      text-align: center;
+      color: var(--text);
+      background:
+        radial-gradient(circle at 22% 35%, rgba(252,128,25,0.14), transparent 34%),
+        radial-gradient(circle at 78% 65%, rgba(27,166,114,0.16), transparent 34%),
+        linear-gradient(135deg, #eef2f6 0%, #e2e8f0 100%);
+      z-index: 2;
+    }
+
+    .map-overlay-top {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+      z-index: 10;
+      pointer-events: none;
+    }
+
+    .map-overlay-pill {
+      pointer-events: auto;
+      background: rgba(255, 255, 255, 0.96);
+      color: var(--ink);
+      border-radius: 12px;
+      padding: 7px 11px;
+      font-size: 12px;
+      font-weight: 800;
+      box-shadow: 0 4px 14px rgba(2, 6, 12, 0.14);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border: 1px solid rgba(2, 6, 12, 0.06);
+    }
+
+    .map-overlay-bottom {
+      position: absolute;
+      left: 10px;
+      right: 10px;
+      bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      z-index: 10;
+      pointer-events: none;
+    }
+
+    .map-action-btn {
+      pointer-events: auto;
+      background: rgba(255, 255, 255, 0.96);
+      color: var(--ink);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 7px 12px;
+      font-size: 11.5px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(2, 6, 12, 0.12);
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .map-action-btn.primary {
+      background: var(--ink);
+      color: #fff;
+      border-color: var(--ink);
+    }
+
+    .map-pin-badge {
+      background: #fff;
+      border: 2px solid var(--orange);
+      border-radius: 999px;
+      width: 34px;
+      height: 34px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 17px;
+      box-shadow: 0 4px 12px rgba(2, 6, 12, 0.25);
+    }
+
+    .map-pin-badge.dest {
+      border-color: var(--green);
+    }
+
+    .map-pin-badge.rider {
+      border-color: var(--ink);
+      background: #fff7ed;
+      animation: riderBounce 1.4s ease-in-out infinite;
+    }
+
+    @keyframes riderBounce {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-4px); }
+    }
+
+    .sync-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 10.5px;
+      font-weight: 800;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.22);
+      color: #fff;
+    }
+
+    .sync-pill.offline {
+      background: rgba(239, 68, 68, 0.34);
+    }
+
+    .sync-banner {
+      display: none;
+      background: #fff7ed;
+      border-bottom: 1px solid #fed7aa;
+      color: #9a3412;
+      padding: 8px 14px;
+      font-size: 12px;
+      font-weight: 700;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .sync-banner.show { display: flex; }
+
+    .cancelled-banner {
+      display: none;
+      background: #fef2f2;
+      border-bottom: 1px solid #fecaca;
+      color: #991b1b;
+      padding: 10px 14px;
+      font-size: 12.5px;
+      font-weight: 800;
+    }
+    .cancelled-banner.show { display: block; }
   </style>
 </head>
 <body>
@@ -1739,19 +1906,53 @@
 
       <div id="trackContent">
         <div class="track-hero">
-          <div style="display:flex; justify-content:space-between; align-items:center;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
             <span class="live-pill"><span class="live-dot"></span> <span id="trackLiveText">LIVE</span></span>
-            <span id="trackOrderId" style="font-size:12px; font-weight:800; opacity:0.95;">#HF0000</span>
+            <div style="display:flex; align-items:center; gap:6px;">
+              <span id="trackSyncPill" class="sync-pill">Syncing...</span>
+              <span id="trackOrderId" style="font-size:12px; font-weight:800; opacity:0.95;">#HF0000</span>
+            </div>
           </div>
           <div class="track-eta" id="trackEtaText">Arriving in 24 mins</div>
           <div class="track-sub" id="trackHeroSub">Preparing your order fresh</div>
+        </div>
+
+        <div id="syncBanner" class="sync-banner">
+          <span id="syncBannerText">Order saved locally — retrying connection to server...</span>
+          <button id="retrySyncBtn" class="btn-outline" type="button" style="padding:4px 9px;">Retry</button>
+        </div>
+
+        <div id="cancelledBanner" class="cancelled-banner">
+          This order was cancelled by the restaurant.
+        </div>
+
+        <!-- Swiggy-style Live Map Tracking Card -->
+        <div class="map-card">
+          <div id="trackMap" aria-label="Live delivery route map"></div>
+          <div id="mapFallback" class="map-fallback">
+            <div style="font-size:32px; margin-bottom:6px;">🗺️</div>
+            <div style="font-weight:800; font-size:14px;">Live Route Ready</div>
+            <div style="font-size:12px; color:var(--muted); margin:4px 0 10px;" id="mapFallbackSub">Tap below to open turn-by-turn route in Google Maps</div>
+            <a id="mapFallbackGmaps" class="map-action-btn primary" target="_blank" rel="noopener">Open in Google Maps ↗</a>
+          </div>
+          <div class="map-overlay-top">
+            <span class="map-overlay-pill" id="mapEtaBadge">🛵 Calculating route...</span>
+            <span class="map-overlay-pill" id="mapDistBadge">— km</span>
+          </div>
+          <div class="map-overlay-bottom">
+            <button id="recenterMapBtn" class="map-action-btn" type="button">◎ Fit Route</button>
+            <a id="openGmapsBtn" class="map-action-btn primary" href="#" target="_blank" rel="noopener">Open in Google Maps ↗</a>
+          </div>
         </div>
 
         <!-- Status Timeline -->
         <div class="section-card">
           <div class="section-title-row">
             <h3 class="section-title">Live Status</h3>
-            <button class="btn-outline" id="advanceStageBtn" type="button">Next Status</button>
+            <div style="display:flex; gap:6px;">
+              <button class="btn-outline" id="refreshTrackBtn" type="button">Refresh</button>
+              <button class="btn-outline" id="advanceStageBtn" type="button" title="Demo stage preview">Next</button>
+            </div>
           </div>
           <div class="timeline" id="trackTimeline"></div>
           <div class="rider-card" id="riderCard" style="display:none;">
@@ -2170,6 +2371,38 @@
 
     const FILTERS = ["All", "Top Rated", "Fast", "Biryani", "Shawarma", "Tandoori", "Curry"];
 
+    // Backend API connection (auto-uses current origin if served from Render)
+    const BACKEND_URL = window.location.hostname.includes("onrender.com")
+      ? window.location.origin
+      : "https://food-order-placing.onrender.com";
+
+    // Verified coordinates for restaurants & Tamil Nadu delivery areas
+    const RESTAURANT_COORDS = {
+      r1: [13.0418, 80.2341], // T. Nagar, Chennai
+      r2: [13.0604, 80.2496], // Mount Road, Chennai
+      r3: [13.0569, 80.2425], // Anna Salai, Chennai
+      r4: [13.0587, 80.2757]  // Triplicane, Chennai
+    };
+
+    const AREA_COORDS = {
+      "T. Nagar, Chennai": [13.0382, 80.2337],
+      "Anna Nagar, Chennai": [13.0850, 80.2101],
+      "Triplicane, Chennai": [13.0587, 80.2757],
+      "RS Puram, Coimbatore": [11.0081, 76.9501],
+      "Goripalayam, Madurai": [9.9312, 78.1282]
+    };
+
+    const STATUS_TO_STAGE = {
+      "Pending": 0,
+      "Confirmed": 0,
+      "Preparing": 1,
+      "Out for Delivery": 2,
+      "Shipped": 2,
+      "Delivered": 3
+    };
+
+    const STAGE_TO_STATUS = ["Confirmed", "Preparing", "Out for Delivery", "Delivered"];
+
     const TRACK_STAGES = [
       { title: "Order Confirmed", desc: "Restaurant received your order" },
       { title: "Preparing in Kitchen", desc: "Freshly cooking your 100% Halal meal" },
@@ -2242,12 +2475,18 @@ self.addEventListener('fetch', (e) => {
       orders: [],        // newest first
       activeOrderId: null,
       vibrateEnabled: true,
+      customerCoords: null, // [lat, lng] when detected via GPS
+      isPlacingOrder: false,
+      backendOnline: null,
       modalDishId: null,
       modalTempAddons: [],
       deferredPrompt: null
     };
 
     let trackTimer = null;
+    let pollTimer = null;
+    let trackMap = null;
+    let mapLayers = { restMarker: null, destMarker: null, riderMarker: null, routeBg: null, routeDone: null };
     let toastTimer = null;
     let suppressHistory = false;
 
@@ -2275,6 +2514,7 @@ self.addEventListener('fetch', (e) => {
         if (Array.isArray(saved.orders)) state.orders = saved.orders;
         if (saved.activeOrderId) state.activeOrderId = saved.activeOrderId;
         if (typeof saved.vibrateEnabled === "boolean") state.vibrateEnabled = saved.vibrateEnabled;
+        if (Array.isArray(saved.customerCoords) && saved.customerCoords.length === 2) state.customerCoords = saved.customerCoords;
       } catch (_) {}
     }
 
@@ -2290,7 +2530,8 @@ self.addEventListener('fetch', (e) => {
           customer: state.customer,
           orders: state.orders.slice(0, 15),
           activeOrderId: state.activeOrderId,
-          vibrateEnabled: state.vibrateEnabled
+          vibrateEnabled: state.vibrateEnabled,
+          customerCoords: state.customerCoords
         }));
       } catch (_) {}
     }
@@ -2877,7 +3118,94 @@ self.addEventListener('fetch', (e) => {
       renderCart();
     }
 
-    function placeOrder() {
+    // =================== BACKEND API SYNC ===================
+    async function postOrderToBackend(order) {
+      const payload = {
+        orderId: order.id,
+        restaurantName: order.restaurantName,
+        customer: {
+          name: order.customer.name,
+          phone: order.customer.phone,
+          address: order.customer.address,
+          note: order.customer.note || ""
+        },
+        items: order.items.map((it) => ({
+          id: it.id || null,
+          name: it.name,
+          price: it.price || Math.round(it.lineTotal / Math.max(1, it.qty)),
+          qty: it.qty,
+          addons: it.addons || [],
+          lineTotal: it.lineTotal
+        })),
+        couponCode: order.couponCode || "",
+        discount: order.discount || 0,
+        delivery: order.delivery || 0,
+        platform: order.platform || 0,
+        gst: order.gst || 0,
+        total: order.total,
+        paymentMethod: order.paymentMethod
+      };
+
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 18000);
+      try {
+        const res = await fetch(`${BACKEND_URL}/api/orders`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+          signal: controller.signal
+        });
+        clearTimeout(timeout);
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          throw new Error(errData.error || `Server error (${res.status})`);
+        }
+        const data = await res.json();
+        return { ok: true, serverOrder: data.order };
+      } catch (err) {
+        clearTimeout(timeout);
+        return { ok: false, error: err.message || "Network error" };
+      }
+    }
+
+    async function syncOrderStatusFromBackend(showToastOnUpdate = false) {
+      const ord = getActiveOrder();
+      if (!ord) return;
+      try {
+        const res = await fetch(`${BACKEND_URL}/api/orders`, { cache: "no-store" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        state.backendOnline = true;
+
+        const list = Array.isArray(data.orders) ? data.orders : [];
+        const match = list.find((o) => String(o.orderId).replace(/^#/, "") === String(ord.id).replace(/^#/, ""));
+        if (match) {
+          ord.synced = true;
+          const prevStatus = ord.serverStatus;
+          ord.serverStatus = match.status;
+          if (match.status === "Cancelled") {
+            ord.cancelled = true;
+          } else {
+            ord.cancelled = false;
+            const mappedStage = STATUS_TO_STAGE[match.status];
+            if (typeof mappedStage === "number") {
+              ord.stage = mappedStage;
+            }
+          }
+          saveState();
+          if (showToastOnUpdate && prevStatus !== match.status) {
+            haptic([18, 35, 18]);
+            showToast(`Status updated: ${match.status}`);
+          }
+        }
+      } catch (_) {
+        state.backendOnline = false;
+      }
+      if (state.currentView === "track") renderTracking();
+    }
+
+    async function placeOrder() {
+      if (state.isPlacingOrder) return;
       const stats = getCartStats();
       if (stats.count === 0) return;
 
@@ -2908,13 +3236,22 @@ self.addEventListener('fetch', (e) => {
       }
 
       const firstRest = getRestaurant(stats.items[0].dish.restaurantId) || RESTAURANTS[0];
-      const orderId = "HF" + String(Math.floor(1000 + Math.random() * 9000));
+      const orderId = "HF-" + String(Math.floor(100000 + Math.random() * 900000));
+      const restCoords = RESTAURANT_COORDS[firstRest.id] || [13.0418, 80.2341];
+      const destCoords = resolveDestCoords(address, restCoords);
+
       const newOrder = {
         id: orderId,
         createdAt: new Date().toISOString(),
+        restaurantId: firstRest.id,
         restaurantName: firstRest.name,
+        restCoords,
+        destCoords,
         etaMins: firstRest.deliveryMins,
-        stage: 0, // 0..3
+        stage: 0,
+        serverStatus: "Pending",
+        cancelled: false,
+        synced: false,
         customer: { name, phone, address, note },
         paymentMethod: state.paymentMethod,
         subtotal: stats.subtotal,
@@ -2925,7 +3262,9 @@ self.addEventListener('fetch', (e) => {
         couponCode: stats.activeCode,
         total: stats.total,
         items: stats.items.map((x) => ({
+          id: x.dish.id,
           name: x.dish.name,
+          price: x.unitTotal,
           qty: x.qty,
           addons: x.addons,
           lineTotal: x.lineTotal
@@ -2933,8 +3272,33 @@ self.addEventListener('fetch', (e) => {
         feedback: { rating: 0, tags: [], comment: "", submitted: false }
       };
 
+      state.isPlacingOrder = true;
+      const btn = $("placeOrderBtn");
+      const oldLabel = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = "Sending order...";
+      showToast("Sending order to restaurant...", 3000);
+
+      const syncRes = await postOrderToBackend(newOrder);
+      state.isPlacingOrder = false;
+      btn.disabled = false;
+      btn.textContent = oldLabel;
+
+      if (syncRes.ok) {
+        newOrder.synced = true;
+        state.backendOnline = true;
+        if (syncRes.serverOrder && syncRes.serverOrder.orderId) {
+          newOrder.id = syncRes.serverOrder.orderId;
+          newOrder.serverStatus = syncRes.serverOrder.status || "Pending";
+        }
+        showToast(`Order #${newOrder.id} sent & Telegram alert triggered!`);
+      } else {
+        state.backendOnline = false;
+        showToast("Server waking up — order saved, tap Retry on tracking page", 3200);
+      }
+
       state.orders.unshift(newOrder);
-      state.activeOrderId = orderId;
+      state.activeOrderId = newOrder.id;
       state.cart = {};
       state.itemAddons = {};
       state.couponCode = "";
@@ -2942,9 +3306,150 @@ self.addEventListener('fetch', (e) => {
 
       haptic([24, 45, 30, 45, 38]);
       saveState();
-      showToast(`Order #${orderId} placed successfully!`);
-      startTrackProgression();
+      startTrackPolling();
       navigate("track");
+    }
+
+    // =================== MAP & COORDINATES ===================
+    function resolveDestCoords(addressStr, fallbackRest) {
+      if (Array.isArray(state.customerCoords) && state.customerCoords.length === 2) {
+        return state.customerCoords;
+      }
+      const lower = String(addressStr || "").toLowerCase();
+      for (const [label, coords] of Object.entries(AREA_COORDS)) {
+        if (lower.includes(label.split(",")[0].toLowerCase())) {
+          // Slight offset if identical to restaurant pin so route is visible
+          if (Math.abs(coords[0] - fallbackRest[0]) < 0.002 && Math.abs(coords[1] - fallbackRest[1]) < 0.002) {
+            return [fallbackRest[0] + 0.012, fallbackRest[1] + 0.014];
+          }
+          return coords;
+        }
+      }
+      return [fallbackRest[0] + 0.014, fallbackRest[1] + 0.018];
+    }
+
+    function haversineKm(a, b) {
+      const toRad = (d) => (d * Math.PI) / 180;
+      const R = 6371;
+      const dLat = toRad(b[0] - a[0]);
+      const dLng = toRad(b[1] - a[1]);
+      const s =
+        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+        Math.cos(toRad(a[0])) * Math.cos(toRad(b[0])) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+      return R * 2 * Math.atan2(Math.sqrt(s), Math.sqrt(1 - s));
+    }
+
+    function makeRoutePoints(start, end) {
+      const midLat = (start[0] + end[0]) / 2 + (end[1] - start[1]) * 0.14;
+      const midLng = (start[1] + end[1]) / 2 - (end[0] - start[0]) * 0.14;
+      const pts = [];
+      const steps = 16;
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const lat = (1 - t) * (1 - t) * start[0] + 2 * (1 - t) * t * midLat + t * t * end[0];
+        const lng = (1 - t) * (1 - t) * start[1] + 2 * (1 - t) * t * midLng + t * t * end[1];
+        pts.push([lat, lng]);
+      }
+      return pts;
+    }
+
+    function updateTrackingMap(ord) {
+      if (!ord) return;
+      const restCoords = ord.restCoords || RESTAURANT_COORDS[ord.restaurantId] || [13.0418, 80.2341];
+      const destCoords = ord.destCoords || resolveDestCoords(ord.customer?.address, restCoords);
+      const distKm = Math.max(0.4, haversineKm(restCoords, destCoords)).toFixed(1);
+
+      const gmapsUrl = `https://www.google.com/maps/dir/?api=1&origin=${restCoords[0]},${restCoords[1]}&destination=${destCoords[0]},${destCoords[1]}&travelmode=driving`;
+      $("openGmapsBtn").href = gmapsUrl;
+      $("mapFallbackGmaps").href = gmapsUrl;
+      $("mapDistBadge").textContent = `${distKm} km`;
+
+      const stage = ord.stage || 0;
+      const etaMap = [ord.etaMins, Math.max(12, ord.etaMins - 6), Math.max(5, Math.round(ord.etaMins * 0.4)), 0];
+      $("mapEtaBadge").textContent = ord.cancelled
+        ? "Order Cancelled"
+        : (stage >= 3 ? "✓ Arrived at destination" : `🛵 ${etaMap[stage]} mins away`);
+
+      if (typeof L === "undefined") {
+        $("mapFallback").style.display = "flex";
+        return;
+      }
+      $("mapFallback").style.display = "none";
+
+      const routePts = makeRoutePoints(restCoords, destCoords);
+      const progressIdxMap = [0, 3, 10, routePts.length - 1];
+      const progressIdx = ord.cancelled ? 0 : (progressIdxMap[stage] ?? 0);
+      const riderPos = routePts[progressIdx];
+
+      if (!trackMap) {
+        trackMap = L.map("trackMap", {
+          zoomControl: false,
+          attributionControl: false
+        }).setView(riderPos, 13);
+
+        L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
+          maxZoom: 19,
+          subdomains: "abcd"
+        }).addTo(trackMap);
+      }
+
+      const restIcon = L.divIcon({
+        className: "",
+        html: `<div class="map-pin-badge">🍛</div>`,
+        iconSize: [34, 34],
+        iconAnchor: [17, 17]
+      });
+      const destIcon = L.divIcon({
+        className: "",
+        html: `<div class="map-pin-badge dest">🏠</div>`,
+        iconSize: [34, 34],
+        iconAnchor: [17, 17]
+      });
+      const riderIcon = L.divIcon({
+        className: "",
+        html: `<div class="map-pin-badge rider">🛵</div>`,
+        iconSize: [34, 34],
+        iconAnchor: [17, 17]
+      });
+
+      if (mapLayers.routeBg) trackMap.removeLayer(mapLayers.routeBg);
+      if (mapLayers.routeDone) trackMap.removeLayer(mapLayers.routeDone);
+      if (mapLayers.restMarker) trackMap.removeLayer(mapLayers.restMarker);
+      if (mapLayers.destMarker) trackMap.removeLayer(mapLayers.destMarker);
+      if (mapLayers.riderMarker) trackMap.removeLayer(mapLayers.riderMarker);
+
+      mapLayers.routeBg = L.polyline(routePts, {
+        color: "#FC8019",
+        weight: 4,
+        dashArray: "7 8",
+        opacity: 0.9
+      }).addTo(trackMap);
+
+      if (progressIdx > 0) {
+        mapLayers.routeDone = L.polyline(routePts.slice(0, progressIdx + 1), {
+          color: "#1BA672",
+          weight: 5,
+          opacity: 1
+        }).addTo(trackMap);
+      }
+
+      mapLayers.restMarker = L.marker(restCoords, { icon: restIcon })
+        .bindTooltip(ord.restaurantName, { direction: "top", offset: [0, -14] })
+        .addTo(trackMap);
+
+      mapLayers.destMarker = L.marker(destCoords, { icon: destIcon })
+        .bindTooltip("Delivery Address", { direction: "top", offset: [0, -14] })
+        .addTo(trackMap);
+
+      mapLayers.riderMarker = L.marker(riderPos, { icon: riderIcon, zIndexOffset: 500 })
+        .bindTooltip(stage >= 3 ? "Delivered" : "Delivery Partner", { direction: "top", offset: [0, -14] })
+        .addTo(trackMap);
+
+      setTimeout(() => {
+        if (!trackMap) return;
+        trackMap.invalidateSize();
+        trackMap.fitBounds(L.latLngBounds([restCoords, destCoords]), { padding: [46, 46] });
+      }, 120);
     }
 
     // =================== ORDER TRACKING ===================
@@ -2953,19 +3458,14 @@ self.addEventListener('fetch', (e) => {
       return state.orders.find((o) => o.id === state.activeOrderId) || state.orders[0];
     }
 
-    function startTrackProgression() {
-      clearInterval(trackTimer);
-      trackTimer = setInterval(() => {
-        const ord = getActiveOrder();
-        if (!ord || ord.stage >= 3) {
-          clearInterval(trackTimer);
-          return;
+    function startTrackPolling() {
+      clearInterval(pollTimer);
+      syncOrderStatusFromBackend(false);
+      pollTimer = setInterval(() => {
+        if (state.currentView === "track") {
+          syncOrderStatusFromBackend(true);
         }
-        ord.stage += 1;
-        haptic([18, 35, 18]);
-        saveState();
-        if (state.currentView === "track") renderTracking();
-      }, 9000);
+      }, 6000);
     }
 
     function renderTracking() {
@@ -2978,23 +3478,41 @@ self.addEventListener('fetch', (e) => {
       const etaMap = [ord.etaMins, Math.max(12, ord.etaMins - 6), Math.max(5, Math.round(ord.etaMins * 0.4)), 0];
       $("trackOrderId").textContent = "#" + ord.id;
       $("trackHeaderSub").textContent = ord.restaurantName;
-      $("trackLiveText").textContent = stage >= 3 ? "DELIVERED" : "LIVE";
-      $("trackEtaText").textContent = stage >= 3 ? "Order Delivered 🎉" : `Arriving in ${etaMap[stage]} mins`;
-      $("trackHeroSub").textContent = TRACK_STAGES[stage].desc;
-      $("advanceStageBtn").style.display = stage >= 3 ? "none" : "inline-block";
+      $("trackLiveText").textContent = ord.cancelled ? "CANCELLED" : (stage >= 3 ? "DELIVERED" : "LIVE");
+      $("trackEtaText").textContent = ord.cancelled
+        ? "Order Cancelled"
+        : (stage >= 3 ? "Order Delivered 🎉" : `Arriving in ${etaMap[stage]} mins`);
+      $("trackHeroSub").textContent = ord.cancelled
+        ? "Please contact support or place a new order."
+        : `${ord.serverStatus ? ord.serverStatus + " • " : ""}${TRACK_STAGES[stage].desc}`;
+      $("advanceStageBtn").style.display = ord.cancelled || stage >= 3 ? "none" : "inline-block";
+
+      // Sync badge
+      const pill = $("trackSyncPill");
+      if (ord.synced) {
+        pill.textContent = "Server Synced ✓";
+        pill.classList.remove("offline");
+      } else {
+        pill.textContent = "Pending Sync";
+        pill.classList.add("offline");
+      }
+      $("syncBanner").classList.toggle("show", !ord.synced);
+      $("cancelledBanner").classList.toggle("show", Boolean(ord.cancelled));
+
+      updateTrackingMap(ord);
 
       $("trackTimeline").innerHTML = TRACK_STAGES.map((st, idx) => {
-        const cls = idx < stage ? "done" : (idx === stage ? "current" : "");
+        const cls = ord.cancelled ? "" : (idx < stage ? "done" : (idx === stage ? "current" : ""));
         return `
           <div class="tl-step ${cls}">
-            <div class="tl-dot">${idx < stage ? "✓" : (idx === stage ? "•" : "")}</div>
+            <div class="tl-dot">${!ord.cancelled && idx < stage ? "✓" : (!ord.cancelled && idx === stage ? "•" : "")}</div>
             <div class="tl-title">${st.title}</div>
             <div class="tl-desc">${st.desc}</div>
           </div>
         `;
       }).join("");
 
-      $("riderCard").style.display = stage >= 2 && stage < 3 ? "flex" : "none";
+      $("riderCard").style.display = !ord.cancelled && stage >= 2 && stage < 3 ? "flex" : "none";
 
       $("trackAddressLine").textContent = `Delivering to: ${ord.customer.name} • ${ord.customer.phone} • ${ord.customer.address}`;
       $("trackItemsReceipt").innerHTML = ord.items.map((it) => `
@@ -3049,7 +3567,7 @@ self.addEventListener('fetch', (e) => {
               <span>${fmt(o.total)}</span>
             </div>
             <div style="font-size:11.5px; color:var(--muted); margin-top:3px;">
-              ${TRACK_STAGES[o.stage || 0].title} • ${o.items.reduce((s, x) => s + x.qty, 0)} items
+              ${o.cancelled ? "Cancelled" : (o.serverStatus || TRACK_STAGES[o.stage || 0].title)} • ${o.items.reduce((s, x) => s + x.qty, 0)} items ${o.synced ? "• Synced" : "• Local"}
             </div>
           </div>
         `).join("");
@@ -3079,6 +3597,7 @@ self.addEventListener('fetch', (e) => {
           haptic(12);
           state.location = b.dataset.loc;
           state.customer.address = b.dataset.loc;
+          state.customerCoords = AREA_COORDS[b.dataset.loc] || null;
           saveState();
           updateHeaderLocation();
           closeAllModals(false);
@@ -3239,11 +3758,50 @@ self.addEventListener('fetch', (e) => {
       // Place order
       $("placeOrderBtn").onclick = placeOrder;
 
-      // Tracking advance status (demo helper)
+      // Tracking controls: Refresh, Retry Sync, Fit Route, Advance demo stage
+      $("refreshTrackBtn").onclick = () => {
+        haptic(10);
+        showToast("Checking live order status...");
+        syncOrderStatusFromBackend(true);
+      };
+
+      $("retrySyncBtn").onclick = async () => {
+        const ord = getActiveOrder();
+        if (!ord) return;
+        haptic(12);
+        $("retrySyncBtn").textContent = "Sending...";
+        const res = await postOrderToBackend(ord);
+        $("retrySyncBtn").textContent = "Retry";
+        if (res.ok) {
+          ord.synced = true;
+          state.backendOnline = true;
+          if (res.serverOrder && res.serverOrder.orderId) {
+            ord.id = res.serverOrder.orderId;
+            state.activeOrderId = ord.id;
+            ord.serverStatus = res.serverOrder.status || "Pending";
+          }
+          saveState();
+          renderTracking();
+          showToast(`Synced! Order #${ord.id} sent to server.`);
+        } else {
+          showToast("Still connecting to Render — wait 20s and retry.");
+        }
+      };
+
+      $("recenterMapBtn").onclick = () => {
+        haptic(10);
+        const ord = getActiveOrder();
+        if (!ord || !trackMap) return;
+        const restCoords = ord.restCoords || RESTAURANT_COORDS[ord.restaurantId] || [13.0418, 80.2341];
+        const destCoords = ord.destCoords || resolveDestCoords(ord.customer?.address, restCoords);
+        trackMap.fitBounds(L.latLngBounds([restCoords, destCoords]), { padding: [46, 46] });
+      };
+
       $("advanceStageBtn").onclick = () => {
         const ord = getActiveOrder();
-        if (!ord || ord.stage >= 3) return;
+        if (!ord || ord.cancelled || ord.stage >= 3) return;
         ord.stage += 1;
+        ord.serverStatus = STAGE_TO_STATUS[ord.stage] || ord.serverStatus;
         haptic([18, 35, 18]);
         saveState();
         renderTracking();
@@ -3304,6 +3862,7 @@ self.addEventListener('fetch', (e) => {
         navigator.geolocation.getCurrentPosition(
           (pos) => {
             const label = `Current GPS (${pos.coords.latitude.toFixed(3)}, ${pos.coords.longitude.toFixed(3)})`;
+            state.customerCoords = [pos.coords.latitude, pos.coords.longitude];
             state.location = label;
             state.customer.address = label;
             saveState();
@@ -3367,10 +3926,11 @@ self.addEventListener('fetch', (e) => {
       renderHome();
       updateFloatingBars();
       const ord = getActiveOrder();
-      if (ord && ord.stage < 3) startTrackProgression();
+      if (ord && !ord.cancelled && ord.stage < 3) startTrackPolling();
     }
 
     init();
   </script>
 </body>
 </html>
+
