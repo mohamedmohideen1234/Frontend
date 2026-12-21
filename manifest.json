@@ -1,13 +1,14 @@
+
 {
   "name": "Halal Foods",
   "short_name": "Halal Foods",
-  "description": "Fast, fresh 100% Halal food ordering app with restaurant search, menu details, checkout, and feedback.",
+  "description": "Fast, fresh 100% Halal food ordering app with restaurant search, menu details, checkout, and live order tracking.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#FFFBEB",
-  "theme_color": "#D9232E",
+  "background_color": "#F2F2F3",
+  "theme_color": "#FC8019",
   "icons": [
     {
       "src": "./icon.png",
@@ -29,4 +30,3 @@
     }
   ]
 }
-
